@@ -1,0 +1,21 @@
+Page,Layer,Cue,Name,Ref
+1,SM,1,Standby,
+1,LX,1,House to half,
+1,SND,1,Preshow music,
+2,LX,2,Blackout,
+2,VX,2,Title card,
+2,LX,2.1,Spot on Anna,
+3,SND,2.1,Door slam,
+3,LX,3,Kitchen day,
+3,VX,1,Window loop,3
+4,SND,3,Birdsong,
+4,LX,4,Sun shift,
+5,LX,5,Dusk,
+5,SND,2,Wind rise,5
+6,LX,6,Lightning flash,
+6,VX,6,Storm,
+6,SND,6,Thunder,
+7,LX,7,Blackout,
+8,LX,8,Curtain call,
+8,SND,9,Bows music,8
+9,LX,9,House up,
