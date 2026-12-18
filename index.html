@@ -138,7 +138,10 @@ if(cl.layer===undefined||cl.cue===undefined)return alert('Department and Cue are
 $('#dlg').close();load(cl)};
 function load(cl){const x=(r,k)=>cl[k]===undefined?'':(r[cl[k]]||'').trim();
 rows=[];for(const k in gnov)delete gnov[k];
-T0.slice(1).forEach(r=>{if(x(r,'cue')&&x(r,'layer'))rows.push({i:rows.length,page:x(r,'page'),layer:x(r,'layer'),cue:x(r,'cue'),label:x(r,'label'),gw:x(r,'group'),ov:'',skip:0,role:'Other',tag:'',k:''})});
+T0.slice(1).forEach(r=>{if(x(r,'layer'))rows.push({i:rows.length,page:x(r,'page'),layer:x(r,'layer'),cue:x(r,'cue'),label:x(r,'label'),gw:x(r,'group'),ov:'',skip:0,role:'Other',tag:'',k:''})});
+if(!rows.length)return alert('No usable rows found. Check the Department column.');
+const nc=rows.filter(r=>!r.cue).length;
+if(nc)setTimeout(()=>alert(nc==rows.length?'No cue numbers assigned. The QLab cues will be built without numbers.':nc+' of '+rows.length+' rows have no cue number. Those cues will be built without numbers.'),0);
 roles={};rows.forEach(r=>{const k=r.layer.toUpperCase();roles[k]=roles[k]||guess(k)});
 $('#map').className='cols';
 $('#map').innerHTML=Object.keys(roles).map(k=>`<label><span>${esc(k)} (${rows.filter(r=>r.layer.toUpperCase()==k).length} rows)</span><select data-k="${esc(k)}">${ROLES.map(x=>`<option${x==roles[k]?' selected':''}>${x}</option>`).join('')}</select></label>`).join('');
@@ -147,12 +150,13 @@ $('#map').onchange=e=>{roles[e.target.dataset.k]=e.target.value;review()};
 
 /* ---------- grouping ---------- */
 const fill=(t,o)=>t.replace(/\{(\w+)\}/g,(m,k)=>k in o?o[k]:m);
-const vars=r=>({cue:r.cue,label:r.label,dept:r.tag,page:r.page,group:r.k});
+const vars=r=>({cue:r.cue,label:r.label,dept:r.tag,page:r.page,group:num(r.k)});
 const nm=r=>fill(g(r.role,'nm'),vars(r)).replace(/[\s-]+$/,'');
 const gnov={};
 const pfx=()=>document.querySelector('input[name=pfx]:checked').value=='Q'?'Q':'Cue ';
 const part=r=>('['+r.tag+($('#pcn').checked?r.cue:'')+'] '+r.label).trim();
-const gn0=(k,rs)=>pfx()+k+' - '+rs.map(part).join(' + ');
+const num=k=>k[0]=='_'?'':k;
+const gn0=(k,rs)=>(num(k)?pfx()+num(k)+' - ':'')+rs.map(part).join(' + ');
 const gn=(k,rs)=>gnov[k]||gn0(k,rs);
 const example=()=>$('#ex').textContent=gn0('2',[{tag:'LX',cue:'2',label:'Blackout'},{tag:'VX',cue:'2',label:'Title card'}]);
 example();
@@ -160,7 +164,7 @@ $('#prefs').onchange=()=>{example();review()};
 function groups(){
 rows.forEach(r=>{r.role=roles[r.layer.toUpperCase()]||'Other';r.tag=ORD.slice(0,3).includes(r.role)?r.role:r.layer});
 const cues=new Set(rows.map(r=>r.cue)),V=new Map(),G=new Map(),N={};
-const key=r=>{if(r.ov)return r.ov;const x=r.gw;if(!x)return r.cue;if(cues.has(x))return x;const m=x.match(/^[A-Za-z]+[\s\-:_]*(\d.*)$/);return m?m[1]:x};
+const key=r=>{if(r.ov)return r.ov;const x=r.gw;if(!x)return r.cue||'_'+r.i;if(cues.has(x))return x;const m=x.match(/^[A-Za-z]+[\s\-:_]*(\d.*)$/);return m?m[1]:x};
 rows.forEach(r=>{const k=key(r);r.k=k;(V.get(k)||V.set(k,[]).get(k)).push(r)});
 const on=r=>!r.skip&&r.role!='Skip',oi=r=>{const i=ORD.indexOf(r.role);return i<0?9:i};
 const pos=new Map(rows.filter(on).map((r,i)=>[r.i,i]));
@@ -189,7 +193,7 @@ $('#rev').ondragenter=e=>{if(drag!==null)e.preventDefault()};
 $('#rev').ondragover=e=>{if(drag!==null&&e.target.closest('tr[data-gk],tr[data-new]'))e.preventDefault()};
 $('#rev').ondrop=e=>{const tr=e.target.closest('tr[data-gk],tr[data-new]');if(drag===null||!tr)return;e.preventDefault();const r=rows[drag];drag=null;
 if(tr.dataset.new){const k=prompt('Number for the new group:',r.cue);if(!k||!k.trim())return;r.ov=k.trim()}
-else if(r.k!==tr.dataset.gk){if(rows.filter(x=>x.k===r.k).length==1&&!confirm('Cue '+r.cue+' is the only row in group '+r.k+'. Moving it removes that group. Move anyway?'))return;r.ov=tr.dataset.gk}
+else if(r.k!==tr.dataset.gk){if(rows.filter(x=>x.k===r.k).length==1&&!confirm('Cue '+r.cue+' is the only row in group '+(num(r.k)||'(no number)')+'. Moving it removes that group. Move anyway?'))return;r.ov=tr.dataset.gk}
 else return;
 if(r.role!='Skip')r.skip=0;review()};
 $('#rev').ondragend=()=>{drag=null};
@@ -290,7 +294,7 @@ const C={};
 for(const r of ['LX','VX']){C[r]={m:mode(r),dev:iv(g(r,'dev'),r+' device ID',127),fmt:r=='LX'?1:48,ql:g(r,'ql'),qp:g(r,'qp'),mp:iv(g(r,'mp'),r+' MIDI patch'),na:g(r,'na'),np:iv(g(r,'np'),r+' network patch')};
 if(C[r].m=='osc'){if(!C[r].na.trim())throw Error(r+' needs an OSC message');const bad=(C[r].na.match(/\{\w+\}/g)||[]).filter(v=>!['{cue}','{label}','{dept}','{page}','{group}'].includes(v));if(bad.length)throw Error(r+' OSC message still has '+bad.join(' ')+' - replace with a real value (e.g. a timeline number)')}}
 let o=HEADER;
-for(const [k,rs] of G){o+=`\n-- Group ${k}\nset g to my makeGroup(${q(k)}, ${q(gn(k,rs))})\n`;
+for(const [k,rs] of G){o+=`\n-- Group ${num(k)||'(no number)'}\nset g to my makeGroup(${q(num(k))}, ${q(gn(k,rs))})\n`;
 for(const r of rs){const x=vars(r),b=q(nm(r)),s=C[r.role],col=q((document.querySelector('input[name='+r.role+'_col]:checked')||{}).value||'none');
 if(s&&s.m=='midi')o+=`set c to my makeChild(g, "midi", ${b}, ${col})\nmy configMSC(c, ${s.dev}, ${s.fmt}, 1, ${q(r.cue)}, ${q(fill(s.ql,x))}, ${q(fill(s.qp,x))}, ${s.mp})\n`;
 else if(s&&s.m=='osc')o+=`set c to my makeChild(g, "network", ${b}, ${col})\nmy configNet(c, ${q(fill(s.na,x).trim())}, ${s.np})\n`;
