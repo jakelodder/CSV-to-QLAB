@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QLab Cue Builder</title>
+<style>
+:root{color-scheme:light dark;font:14px/1.45 system-ui,sans-serif;
+--bg:light-dark(#f6f4ef,#12121a);--card:light-dark(#fff,#1c1c27);--line:light-dark(#e3dfd4,#2c2c3a);--txt:light-dark(#1d1c1a,#ecebe6);--mut:light-dark(#7a7668,#8d8b9c);--acc:light-dark(#c2790a,#f0b429);--ink:#1a1200;--warn:light-dark(#b4531a,#ff9b5e)}
+body{max-width:1100px;margin:0 auto;padding:24px 16px 48px;background:var(--bg);color:var(--txt);counter-reset:s}
+h1{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:24px}
+h1::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px 2px var(--acc)}
+h2{display:flex;align-items:center;gap:10px;margin:32px 0 12px;font-size:16px;counter-increment:s}
+h2::before{content:counter(s);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--ink);font-size:12px;font-weight:700}
+fieldset{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0;padding:10px 14px 12px}
+legend{padding:0 6px;color:var(--acc);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+label{display:block;margin:4px 0}
+label span{display:block;color:var(--mut);font-size:12px}
+.rd label{display:inline-block;margin-right:10px}
+input[type=text],select{width:100%;box-sizing:border-box;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+td input[type=text]{width:64px}
+tr.g td input[type=text]{flex:1;min-width:0;width:auto;font-weight:600}
+.gh{display:flex;gap:8px;align-items:center}.gh .w{margin:0;white-space:nowrap}tr[draggable]{cursor:grab}
+.tag{margin:0 0 4px;color:var(--mut);font-size:15px}
+.rs{margin:0;padding:2px 10px;border:1px solid var(--acc);border-radius:6px;background:transparent;color:var(--acc);font-size:12px}
+.rs:hover{background:color-mix(in srgb,var(--acc) 15%,transparent)}
+dialog{min-width:320px;padding:18px 22px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--txt)}
+dialog::backdrop{background:#0009}
+.db{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.db button{margin:0}
+#dok{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}
+fieldset:not([data-m=midi]) .midi,fieldset:not([data-m=osc]) .osc{display:none}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+table{border-collapse:separate;border-spacing:0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+tr.g td{background:light-dark(#fbf3e2,#262432);font-weight:600;border-left:3px solid var(--acc)}
+.w{color:var(--warn);font-weight:400;margin-left:8px}.sk{opacity:.45}.h{color:var(--mut);font-size:12px;margin:4px 0}
+code{color:var(--acc)}
+textarea{box-sizing:border-box;width:100%;height:300px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:12px ui-monospace,Menlo,monospace}
+button{margin-right:6px;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}
+#gen{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}
+input[type=file]::file-selector-button{margin-right:10px;padding:7px 14px;border:0;border-radius:8px;background:var(--acc);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.tag{margin:0 0 8px;color:var(--mut)}
+#prefs{grid-column:span 2}
+@media(max-width:560px){#prefs{grid-column:auto}}
+.sw>span{display:block;margin-top:6px;color:var(--mut);font-size:12px}
+.sw label{display:inline-block;position:relative;margin:2px 3px 0 0}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw i{display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.sw input:checked+i{border-color:var(--txt);box-shadow:0 0 0 2px var(--acc)}
+</style></head><body>
+<h1>QLab Cue Builder</h1>
+<p class="tag">Turn your show's cue list (CSV) into an AppleScript that builds the cue groups in QLab, with MIDI, OSC, audio and memo cues inside.</p>
+
+<h2>Import</h2>
+<input type="file" id="file" accept=".csv,text/csv">
+<p class="h">CSV columns (matched loosely): Page, Department, Cue, Label, Reference cue. Rows with the same Reference cue, or sharing a Cue number, are grouped.</p>
+<p class="h">Variables you can use in names and OSC messages: <code>{cue}</code> cue number · <code>{label}</code> · <code>{dept}</code> · <code>{page}</code> · <code>{group}</code> group number</p>
+<fieldset><legend>Department mapping</legend><div id="map" class="h">Load a CSV…</div></fieldset>
+
+<h2>Preferences</h2>
+<div class="cols"><fieldset id="prefs"><legend>Group labels</legend>
+<div class="rd"><b style="margin-right:8px">Cue Style:</b><label><input type="radio" name="pfx" value="Q" checked> Q1</label><label><input type="radio" name="pfx" value="Cue"> Cue 1</label></div>
+<label><input type="checkbox" id="pcn" checked> Department cues include their own cue number [LX2]</label>
+<p class="h">Example: <code id="ex"></code></p></fieldset></div>
+
+<h2>Cue types</h2>
+<div class="cols" id="roles"></div>
+<p class="h">Patches (IP and port) are set up in QLab's Settings. Here you only choose which patch number each cue uses.</p>
+
+<h2>Review &amp; map</h2>
+<p id="sum" class="h">Load a CSV to see proposed groups. Drag a row onto another group to move it; tick Skip to leave it out.</p>
+<p><button class="rs" id="rm">Reset all moves</button> <label style="display:inline-block;margin-left:12px"><input type="checkbox" id="showpg"> Show page numbers</label></p>
+<table id="rev"></table>
+
+<h2>Generate</h2>
+<button id="gen">Generate</button><button id="dl">Download .applescript</button><button id="cp">Copy</button>
+<p id="err" class="w"></p>
+<p class="h">Open the downloaded file in Script Editor with your QLab workspace open (try a copy first), then press Run. Running twice adds the cues twice.</p>
+<textarea id="out" readonly></textarea>
+
+<dialog id="dlg"><h3 style="margin:0 0 4px">Match CSV columns</h3><p class="h">Choose which CSV column holds each field. * = required.</p><div id="dmap"></div><div class="db"><button id="dcx">Cancel</button><button id="dok">Import</button></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const ROLES=['LX','VX','SND','Other','Skip'],ORD=['LX','VX','SND','Other'];
+const NM='{dept}{cue} - {label}';
+const TPL={LX:[['MA3','/cmd "Goto Cue {cue}"'],['EOS','/eos/cue/{cue}/fire']],VX:[['Watchout 7','/wo/play/{timeline_id}/{cue}'],['Pixera','/pixera/args/cue/apply "{timeline_id}.{cue}"']]};
+const COLS={red:'#e5484d',orange:'#f08a24',yellow:'#f5d90a',green:'#30a46c',cyan:'#12a5c9',blue:'#3e63dd',purple:'#8e4ec6',magenta:'#d6409f'};
+const sw=r=>`<div class="sw"><span>Cue colour</span>`+['none',...Object.keys(COLS)].map(c=>`<label title="${c}"><input type="radio" name="${r}_col" value="${c}"${c=='none'?' checked':''}><i style="background:${COLS[c]||'transparent'}"></i></label>`).join('')+`</div>`;
+let rows=[],roles={};
+
+/* ---------- settings UI ---------- */
+const f=(r,k,l,v,c='')=>`<label class="${c}"><span>${l}</span><input type="text" id="${r}_${k}" value="${v}"></label>`;
+const box=r=>{let h=`<fieldset data-m="midi"><legend>${r=='Other'?'Other departments':r+' cues'}</legend>`;
+if(r=='LX'||r=='VX')h+=`<div class="rd"><label><input type="radio" name="${r}_mode" value="midi" checked> MIDI</label><label><input type="radio" name="${r}_mode" value="osc"> OSC</label><label><input type="radio" name="${r}_mode" value="none"> None</label></div>`
++f(r,'dev','MSC device ID',r=='LX'?1:2,'midi')+f(r,'ql','Q list (optional)','','midi')+f(r,'qp','Q path (optional)','','midi')+f(r,'mp','MIDI patch #',1,'midi')
++`<label class="osc"><span>Template</span><select id="${r}_tpl"><option value="">(blank)</option>${(TPL[r]||[]).map(t=>`<option value="${t[1].replace(/"/g,'&quot;')}">${t[0]}</option>`).join('')}</select></label>`
++f(r,'na','OSC message','','osc')+`<p class="h osc">Use <code>{cue}</code> to insert the CSV cue number, e.g. /wo/play/1/{cue}</p>`+f(r,'np','Network patch #',1,'osc');
+if(r=='SND')h+=`<label><input type="checkbox" id="SND_audio" checked> Create audio placeholder</label>`;
+if(r=='Other')h+=`<p class="h">Creates a memo cue.</p>`;
+return h+f(r,'nm','Cue name',NM)+(r=='Other'?sw(r):'')+'</fieldset>'};
+$('#roles').innerHTML=ORD.map(box).join('');
+$('#roles').onchange=e=>{const t=e.target;
+if(t.type=='radio'&&t.name.endsWith('_mode'))t.closest('fieldset').dataset.m=t.value;
+if(t.id&&t.id.endsWith('_tpl'))$('#'+t.id.replace('_tpl','_na')).value=t.value;
+review()};
+const g=(r,k)=>$('#'+r+'_'+k).value, mode=r=>document.querySelector(`input[name=${r}_mode]:checked`).value;
+
+/* ---------- CSV ---------- */
+function parseCSV(t){const out=[];let r=[],v='',q=0;t=t.replace(/^\uFEFF/,'');
+for(let i=0;i<t.length;i++){const ch=t[i];
+if(q){if(ch=='"'){if(t[i+1]=='"'){v+='"';i++}else q=0}else v+=ch}
+else if(ch=='"')q=1;else if(ch==','){r.push(v);v=''}
+else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(v);out.push(r);r=[];v=''}
+else v+=ch}
+if(v||r.length){r.push(v);out.push(r)}return out}
+const AL={group:['referencecue','reference','ref','groupedwith','group'],layer:['dept','department','layerdepartment','layer'],page:['page','pg'],label:['label','description','name'],cue:['cuenumber','cueno','cue','number']};
+const nh=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+function cols(h){const n=h.map(nh),o={},u=new Set();
+for(const p of [0,1])for(const k in AL){if(o[k]!==undefined)continue;
+const i=n.findIndex((x,j)=>!u.has(j)&&(p?AL[k].some(a=>a.length>2&&x.includes(a)):AL[k].includes(x)));
+if(i>=0){o[k]=i;u.add(i)}}return o}
+const guess=u=>/^(LX|L|LGT)$|^LIGHT/.test(u)?'LX':/^(VX|VID|V|PROJ)$|^VID/.test(u)?'VX':/^(SND|SX|S|SFX)$|^(SOUND|AUDIO)/.test(u)?'SND':'Other';
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const FLD=[['layer','Department',1],['cue','Cue',1],['label','Label'],['page','Page'],['group','Reference cue']];
+let T0=[];
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+T0=parseCSV(await f.text()).filter(r=>r.some(x=>x.trim()));
+if(T0.length<2)return alert('That CSV has no rows.');
+const cl=cols(T0[0]);
+$('#dmap').innerHTML=FLD.map(([k,l,req])=>`<label><span>${l}${req?' *':''}</span><select data-f="${k}"><option value="-1">(none)</option>${T0[0].map((h,i)=>`<option value="${i}"${cl[k]===i?' selected':''}>${esc(h)||'(blank)'}</option>`).join('')}</select></label>`).join('');
+$('#dlg').showModal()};
+$('#dcx').onclick=()=>$('#dlg').close();
+$('#dok').onclick=()=>{const cl={};document.querySelectorAll('#dmap select').forEach(s=>{if(+s.value>=0)cl[s.dataset.f]=+s.value});
+if(cl.layer===undefined||cl.cue===undefined)return alert('Department and Cue are required.');
+$('#dlg').close();load(cl)};
+function load(cl){const x=(r,k)=>cl[k]===undefined?'':(r[cl[k]]||'').trim();
+rows=[];for(const k in gnov)delete gnov[k];
+T0.slice(1).forEach(r=>{if(x(r,'cue')&&x(r,'layer'))rows.push({i:rows.length,page:x(r,'page'),layer:x(r,'layer'),cue:x(r,'cue'),label:x(r,'label'),gw:x(r,'group'),ov:'',skip:0,role:'Other',tag:'',k:''})});
+roles={};rows.forEach(r=>{const k=r.layer.toUpperCase();roles[k]=roles[k]||guess(k)});
+$('#map').className='cols';
+$('#map').innerHTML=Object.keys(roles).map(k=>`<label><span>${esc(k)} (${rows.filter(r=>r.layer.toUpperCase()==k).length} rows)</span><select data-k="${esc(k)}">${ROLES.map(x=>`<option${x==roles[k]?' selected':''}>${x}</option>`).join('')}</select></label>`).join('');
+review()}
+$('#map').onchange=e=>{roles[e.target.dataset.k]=e.target.value;review()};
+
+/* ---------- grouping ---------- */
+const fill=(t,o)=>t.replace(/\{(\w+)\}/g,(m,k)=>k in o?o[k]:m);
+const vars=r=>({cue:r.cue,label:r.label,dept:r.tag,page:r.page,group:r.k});
+const nm=r=>fill(g(r.role,'nm'),vars(r)).replace(/[\s-]+$/,'');
+const gnov={};
+const pfx=()=>document.querySelector('input[name=pfx]:checked').value=='Q'?'Q':'Cue ';
+const part=r=>('['+r.tag+($('#pcn').checked?r.cue:'')+'] '+r.label).trim();
+const gn0=(k,rs)=>pfx()+k+' - '+rs.map(part).join(' + ');
+const gn=(k,rs)=>gnov[k]||gn0(k,rs);
+const example=()=>$('#ex').textContent=gn0('2',[{tag:'LX',cue:'2',label:'Blackout'},{tag:'VX',cue:'2',label:'Title card'}]);
+example();
+$('#prefs').onchange=()=>{example();review()};
+function groups(){
+rows.forEach(r=>{r.role=roles[r.layer.toUpperCase()]||'Other';r.tag=ORD.slice(0,3).includes(r.role)?r.role:r.layer});
+const cues=new Set(rows.map(r=>r.cue)),V=new Map(),G=new Map(),N={};
+const key=r=>{if(r.ov)return r.ov;const x=r.gw;if(!x)return r.cue;if(cues.has(x))return x;const m=x.match(/^[A-Za-z]+[\s\-:_]*(\d.*)$/);return m?m[1]:x};
+rows.forEach(r=>{const k=key(r);r.k=k;(V.get(k)||V.set(k,[]).get(k)).push(r)});
+const on=r=>!r.skip&&r.role!='Skip',oi=r=>{const i=ORD.indexOf(r.role);return i<0?9:i};
+const pos=new Map(rows.filter(on).map((r,i)=>[r.i,i]));
+for(const [k,rs] of V){rs.sort((a,b)=>oi(a)-oi(b));const a=rs.filter(on);if(!a.length)continue;G.set(k,a);
+const n=[],p=a.map(r=>pos.get(r.i)).sort((x,y)=>x-y);
+if(p[p.length-1]-p[0]+1!=p.length)n.push('rows not adjacent in CSV');
+if(a.some(r=>r.gw&&!r.ov)&&!cues.has(k))n.push('Reference cue matches no cue number');
+N[k]=n}
+return [G,N,V]}
+
+/* ---------- review ---------- */
+const rowTR=r=>{const s=r.skip||r.role=='Skip';return `<tr class="${s?'sk':''}" draggable="true" data-i="${r.i}" data-gk="${esc(r.k)}"><td class="h" title="Drag onto a group">⋮⋮</td>${$('#showpg').checked?`<td>${esc(r.page)}</td>`:''}<td>${esc(r.layer)}</td><td>${esc(r.cue)}</td><td>${esc(r.label)}</td><td>${s?'':'<i>'+esc(nm(r))+'</i>'}</td><td><input type="checkbox" data-i="${r.i}"${r.skip?' checked':''}></td></tr>`};
+function review(){if(!rows.length)return;const [G,N,V]=groups();let h='',n=0,sk=0;
+for(const [k,rs] of V){const a=G.get(k)||[];n+=a.length;sk+=rs.length-a.length;
+h+=`<tr class="g" data-gk="${esc(k)}"><td colspan="${$('#showpg').checked?6:5}"><div class="gh"><input type="text" data-g="${esc(k)}" value="${esc(a.length?gn(k,a):'(all rows skipped - no group created)')}"${a.length?'':' disabled'}><span class="w">${esc((N[k]||[]).join('; '))}</span></div></td><td><button class="rs" data-reset="${esc(k)}">Reset</button></td></tr>`+rs.map(rowTR).join('')}
+$('#rev').innerHTML='<tr><th></th>'+($('#showpg').checked?'<th>Page</th>':'')+'<th>Dept</th><th>Cue</th><th>Label</th><th>Child cue name</th><th>Skip</th></tr>'+h+'<tr class="g" data-new="1"><td colspan="7" class="h">Drop a row here to move it into a new group</td></tr>';
+$('#sum').textContent=`${G.size} groups, ${n} cues mapped, ${sk} skipped. Drag a row onto another group to move it; tick Skip to leave it out.`}
+$('#rev').onchange=e=>{const t=e.target;if(t.dataset.g!==undefined){gnov[t.dataset.g]=t.value.trim();review();return}const r=rows[t.dataset.i];if(!r)return;
+if(t.type=='checkbox')r.skip=t.checked?1:0;else{r.ov=t.value.trim();if(r.role!='Skip')r.skip=0}
+review()};
+
+$('#rev').onclick=e=>{const k=e.target.dataset.reset;if(k===undefined)return;delete gnov[k];review()};
+let drag=null;
+$('#rev').ondragstart=e=>{const tr=e.target.closest&&e.target.closest('tr[data-i]');if(tr){drag=tr.dataset.i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',drag)}};
+$('#rev').ondragenter=e=>{if(drag!==null)e.preventDefault()};
+$('#rev').ondragover=e=>{if(drag!==null&&e.target.closest('tr[data-gk],tr[data-new]'))e.preventDefault()};
+$('#rev').ondrop=e=>{const tr=e.target.closest('tr[data-gk],tr[data-new]');if(drag===null||!tr)return;e.preventDefault();const r=rows[drag];drag=null;
+if(tr.dataset.new){const k=prompt('Number for the new group:',r.cue);if(!k||!k.trim())return;r.ov=k.trim()}
+else if(r.k!==tr.dataset.gk){if(rows.filter(x=>x.k===r.k).length==1&&!confirm('Cue '+r.cue+' is the only row in group '+r.k+'. Moving it removes that group. Move anyway?'))return;r.ov=tr.dataset.gk}
+else return;
+if(r.role!='Skip')r.skip=0;review()};
+$('#rev').ondragend=()=>{drag=null};
+$('#rm').onclick=()=>{rows.forEach(r=>r.ov='');review()};
+$('#showpg').onchange=review;
+
+/* ---------- AppleScript ---------- */
+const q=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/[\r\n]+/g,' ')+'"';
+const iv=(s,n,hi)=>{if(!/^\d+$/.test(s.trim())||(hi&&+s>hi))throw Error(n+' must be a whole number'+(hi?' 0-'+hi:''));return +s};
+const HEADER=`-- Generated by QLab Cue Builder. Adds groups to the END of the current cue list. Try it on a copy first.
+
+property warnings : {}
+
+on warn(m)
+  set end of warnings to m
+end warn
+
+on makeGroup(theNumber, theName)
+  tell application id "com.figure53.QLab.5" to tell front workspace
+    make type "group"
+    set theGroup to last item of (selected as list)
+    set q number of theGroup to theNumber
+    set q name of theGroup to theName
+    set mode of theGroup to timeline
+    try
+      move theGroup to end of (current cue list)
+    on error e
+      my warn("Group " & theNumber & ": could not move to end of cue list (" & e & ")")
+    end try
+    return theGroup
+  end tell
+end makeGroup
+
+on makeChild(theGroup, theType, theName, theColor)
+  tell application id "com.figure53.QLab.5" to tell front workspace
+    make type theType
+    set theCue to last item of (selected as list)
+    set q number of theCue to ""
+    set q name of theCue to theName
+    if theColor is not "none" then
+      try
+        set q color of theCue to theColor
+      end try
+    end if
+    try
+      move theCue to end of theGroup
+    on error e
+      my warn(theName & ": could not move into group (" & e & ")")
+    end try
+    return theCue
+  end tell
+end makeChild
+
+on configMSC(theCue, devID, fmtCode, goCode, targetQ, qList, qPath, patchNum)
+  tell application id "com.figure53.QLab.5" to tell front workspace
+    try
+      set message type of theCue to msc
+      set deviceID of theCue to devID
+      set command format of theCue to fmtCode
+      set command number of theCue to goCode
+      set q_number of theCue to targetQ
+      if qList is not "" then set q_list of theCue to qList
+      if qPath is not "" then set q_path of theCue to qPath
+      if patchNum > 0 then set midi patch number of theCue to patchNum
+    on error e
+      my warn("MSC setup failed for Q " & targetQ & " (" & e & ")")
+    end try
+  end tell
+end configMSC
+
+on configNet(theCue, theMsg, patchNum)
+  tell application id "com.figure53.QLab.5" to tell front workspace
+    try
+      set custom message of theCue to theMsg
+    on error e
+      my warn("Network cue: could not set message '" & theMsg & "' (" & e & ")")
+    end try
+    try
+      if patchNum > 0 then set network patch number of theCue to patchNum
+    end try
+  end tell
+end configNet
+
+tell application id "com.figure53.QLab.5"
+  if (count of workspaces) is 0 then error "Open a QLab workspace first."
+end tell
+`;
+const FOOT=`
+set AppleScript's text item delimiters to linefeed
+set w to warnings as text
+set AppleScript's text item delimiters to ""
+return "Created %d group(s)." & linefeed & w
+`;
+function build(){
+if(!rows.length)throw Error('Load a CSV first.');
+const [G]=groups();if(!G.size)throw Error('No rows are mapped to a cue type.');
+const C={};
+for(const r of ['LX','VX']){C[r]={m:mode(r),dev:iv(g(r,'dev'),r+' device ID',127),fmt:r=='LX'?1:48,ql:g(r,'ql'),qp:g(r,'qp'),mp:iv(g(r,'mp'),r+' MIDI patch'),na:g(r,'na'),np:iv(g(r,'np'),r+' network patch')};
+if(C[r].m=='osc'){if(!C[r].na.trim())throw Error(r+' needs an OSC message');const bad=(C[r].na.match(/\{\w+\}/g)||[]).filter(v=>!['{cue}','{label}','{dept}','{page}','{group}'].includes(v));if(bad.length)throw Error(r+' OSC message still has '+bad.join(' ')+' - replace with a real value (e.g. a timeline number)')}}
+let o=HEADER;
+for(const [k,rs] of G){o+=`\n-- Group ${k}\nset g to my makeGroup(${q(k)}, ${q(gn(k,rs))})\n`;
+for(const r of rs){const x=vars(r),b=q(nm(r)),s=C[r.role],col=q((document.querySelector('input[name='+r.role+'_col]:checked')||{}).value||'none');
+if(s&&s.m=='midi')o+=`set c to my makeChild(g, "midi", ${b}, ${col})\nmy configMSC(c, ${s.dev}, ${s.fmt}, 1, ${q(r.cue)}, ${q(fill(s.ql,x))}, ${q(fill(s.qp,x))}, ${s.mp})\n`;
+else if(s&&s.m=='osc')o+=`set c to my makeChild(g, "network", ${b}, ${col})\nmy configNet(c, ${q(fill(s.na,x).trim())}, ${s.np})\n`;
+else if(r.role=='SND'&&$('#SND_audio').checked)o+=`my makeChild(g, "audio", ${b}, ${col})\n`;
+else if(r.role=='Other')o+=`my makeChild(g, "memo", ${b}, ${col})\n`}}
+return o+FOOT.replace('%d',G.size)}
+
+const run=fn=>{try{fn(build());$('#err').textContent=''}catch(e){$('#err').textContent=e.message;alert(e.message)}};
+$('#gen').onclick=()=>run(s=>$('#out').value=s);
+$('#cp').onclick=()=>run(s=>{$('#out').value=s;$('#out').select();document.execCommand('copy')});
+$('#dl').onclick=()=>run(s=>{$('#out').value=s;const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([s],{type:'text/plain'}));a.download='qlab_cues.applescript';a.click()});
+</script></body></html>
